@@ -1,0 +1,289 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isValidLetter(data) {
+      return data.keys().hasAll([
+        'id',
+        'sharedWorkspace',
+        'jenis',
+        'nomorSurat',
+        'tanggalSurat',
+        'tanggalDiterima',
+        'asalTujuan',
+        'perihal',
+        'klasifikasi',
+        'sifat',
+        'disposisi',
+        'tujuanDisposisi',
+        'statusProses',
+        'tahunMulai',
+        'masaRetensiTahun',
+        'tahunMusnah',
+        'nasibAkhir',
+        'statusArsip',
+        'catatanArsiparis',
+        'hasFile',
+        'chunkCount',
+        'createdBy',
+        'updatedBy',
+        'authorUid',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'sharedWorkspace',
+        'jenis',
+        'nomorSurat',
+        'tanggalSurat',
+        'tanggalDiterima',
+        'asalTujuan',
+        'perihal',
+        'klasifikasi',
+        'sifat',
+        'disposisi',
+        'tujuanDisposisi',
+        'statusProses',
+        'tahunMulai',
+        'masaRetensiTahun',
+        'tahunMusnah',
+        'nasibAkhir',
+        'statusArsip',
+        'catatanArsiparis',
+        'fileName',
+        'mimeType',
+        'fileSize',
+        'hasFile',
+        'chunkCount',
+        'createdBy',
+        'updatedBy',
+        'authorUid',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.id is string && isValidId(data.id)
+      && data.sharedWorkspace == 'arsiphub-main'
+      && data.jenis in ['masuk', 'keluar']
+      && data.nomorSurat is string && data.nomorSurat.size() >= 1 && data.nomorSurat.size() <= 120
+      && data.tanggalSurat is string && data.tanggalSurat.size() >= 4 && data.tanggalSurat.size() <= 20
+      && data.tanggalDiterima is string && data.tanggalDiterima.size() >= 4 && data.tanggalDiterima.size() <= 20
+      && data.asalTujuan is string && data.asalTujuan.size() >= 1 && data.asalTujuan.size() <= 160
+      && data.perihal is string && data.perihal.size() >= 1 && data.perihal.size() <= 300
+      && data.klasifikasi is string && data.klasifikasi.size() >= 1 && data.klasifikasi.size() <= 120
+      && data.sifat in ['Biasa', 'Penting', 'Segera', 'Rahasia']
+      && data.disposisi is string && data.disposisi.size() <= 600
+      && data.tujuanDisposisi is string && data.tujuanDisposisi.size() <= 120
+      && data.statusProses in ['Menunggu Disposisi', 'Sedang Diproses', 'Selesai', 'Diarsipkan']
+      && data.tahunMulai is int && data.tahunMulai >= 1970 && data.tahunMulai <= 2150
+      && data.masaRetensiTahun is int && data.masaRetensiTahun >= 0 && data.masaRetensiTahun <= 100
+      && data.tahunMusnah is int && data.tahunMusnah >= 1970 && data.tahunMusnah <= 2200
+      && data.nasibAkhir in ['Musnah', 'Permanen', 'Dinilai Kembali']
+      && data.statusArsip in ['Aktif', 'Inaktif', 'Siap Dimusnahkan', 'Diperbaiki', 'Dimusnahkan']
+      && data.catatanArsiparis is string && data.catatanArsiparis.size() <= 600
+      && (!('fileName' in data) || data.fileName == null || (data.fileName is string && data.fileName.size() <= 180))
+      && (!('mimeType' in data) || data.mimeType == null || (data.mimeType is string && data.mimeType.size() <= 120))
+      && (!('fileSize' in data) || data.fileSize == null || (data.fileSize is int && data.fileSize >= 0 && data.fileSize <= 10485760))
+      && data.hasFile is bool
+      && data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 20
+      && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 64
+      && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 64
+      && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidChunk(data) {
+      return data.keys().hasAll(['index', 'data', 'sharedWorkspace', 'authorUid'])
+        && data.keys().hasOnly(['index', 'data', 'sharedWorkspace', 'authorUid'])
+        && data.index is int && data.index >= 0 && data.index < 20
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 650000
+        && data.sharedWorkspace == 'arsiphub-main'
+        && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128;
+    }
+
+    function isDispositionAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'disposisi',
+        'tujuanDisposisi',
+        'statusProses',
+        'updatedBy',
+        'updatedAt'
+      ]);
+    }
+
+    function isRetentionOrRepairAction() {
+      return incoming().diff(existing()).affectedKeys().hasOnly([
+        'jenis',
+        'nomorSurat',
+        'tanggalSurat',
+        'tanggalDiterima',
+        'asalTujuan',
+        'perihal',
+        'klasifikasi',
+        'sifat',
+        'tahunMulai',
+        'masaRetensiTahun',
+        'tahunMusnah',
+        'nasibAkhir',
+        'statusArsip',
+        'statusProses',
+        'catatanArsiparis',
+        'fileName',
+        'mimeType',
+        'fileSize',
+        'hasFile',
+        'chunkCount',
+        'updatedBy',
+        'updatedAt'
+      ]);
+    }
+
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    match /letters/{letterId} {
+      allow get: if isSignedIn() && isValidId(letterId) && existing().sharedWorkspace == 'arsiphub-main';
+      allow list: if isSignedIn() && existing().sharedWorkspace == 'arsiphub-main';
+
+      allow create: if isSignedIn()
+        && isValidId(letterId)
+        && isValidLetter(incoming())
+        && incoming().id == letterId
+        && incoming().authorUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(letterId)
+        && isValidLetter(incoming())
+        && incoming().id == existing().id
+        && incoming().sharedWorkspace == existing().sharedWorkspace
+        && incoming().authorUid == existing().authorUid
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (isDispositionAction() || isRetentionOrRepairAction());
+
+      allow delete: if isSignedIn() && isValidId(letterId) && existing().sharedWorkspace == 'arsiphub-main';
+
+      match /chunks/{chunkId} {
+        allow get: if isSignedIn()
+          && isValidId(letterId)
+          && isValidId(chunkId)
+          && existing().sharedWorkspace == 'arsiphub-main'
+          && exists(/databases/$(database)/documents/letters/$(letterId));
+
+        allow list: if isSignedIn() && existing().sharedWorkspace == 'arsiphub-main';
+
+        allow create: if isSignedIn()
+          && isValidId(letterId)
+          && isValidId(chunkId)
+          && isValidChunk(incoming())
+          && incoming().authorUid == request.auth.uid
+          && exists(/databases/$(database)/documents/letters/$(letterId));
+
+        allow update: if false;
+
+        allow delete: if isSignedIn()
+          && isValidId(letterId)
+          && isValidId(chunkId)
+          && existing().sharedWorkspace == 'arsiphub-main';
+      }
+    }
+
+    function isValidRoleAccount(data) {
+      return data.keys().hasAll([
+        'username',
+        'role',
+        'roleLabel',
+        'displayName',
+        'unit',
+        'passwordSalt',
+        'passwordHash',
+        'hasCustomPassword',
+        'sharedWorkspace',
+        'authorUid',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'username',
+        'role',
+        'roleLabel',
+        'displayName',
+        'unit',
+        'passwordSalt',
+        'passwordHash',
+        'hasCustomPassword',
+        'sharedWorkspace',
+        'authorUid',
+        'updatedAt'
+      ])
+      && data.username in ['sekretaris1', 'pimpinan1', 'pengolah1', 'arsiparis1']
+      && data.role in ['sekretaris', 'pimpinan', 'pengolah', 'arsiparis']
+      && data.roleLabel is string && data.roleLabel.size() >= 1 && data.roleLabel.size() <= 40
+      && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+      && data.unit is string && data.unit.size() >= 1 && data.unit.size() <= 60
+      && data.passwordSalt is string && data.passwordSalt.size() >= 16 && data.passwordSalt.size() <= 128
+      && data.passwordHash is string && data.passwordHash.size() >= 32 && data.passwordHash.size() <= 256
+      && data.hasCustomPassword is bool
+      && data.sharedWorkspace == 'arsiphub-main'
+      && data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128
+      && data.updatedAt is timestamp;
+    }
+
+    match /roleAccounts/{accountId} {
+      allow get: if isSignedIn() && isValidId(accountId) && existing().sharedWorkspace == 'arsiphub-main';
+      allow list: if isSignedIn() && existing().sharedWorkspace == 'arsiphub-main';
+
+      allow create: if isSignedIn()
+        && isValidId(accountId)
+        && isValidRoleAccount(incoming())
+        && incoming().username == accountId
+        && incoming().authorUid == request.auth.uid
+        && incoming().updatedAt == request.time;
+
+      allow update: if isSignedIn()
+        && isValidId(accountId)
+        && isValidRoleAccount(incoming())
+        && incoming().username == existing().username
+        && incoming().role == existing().role
+        && incoming().roleLabel == existing().roleLabel
+        && incoming().displayName == existing().displayName
+        && incoming().unit == existing().unit
+        && incoming().sharedWorkspace == existing().sharedWorkspace
+        && incoming().authorUid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'passwordSalt',
+          'passwordHash',
+          'hasCustomPassword',
+          'authorUid',
+          'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+  }
+}
