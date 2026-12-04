@@ -10,8 +10,10 @@ import {
   Timestamp,
   updateDoc,
   where,
+  writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
+import {isDeterministicSeedLetterId} from '../data/seedLetters';
 import {
   auth,
   db,
@@ -104,10 +106,14 @@ export function subscribeLettersFromFirestore(
     (snapshot) => {
       const items = snapshot.docs
         .map((d) => mapDocToLetter(d.data()))
-        .sort(
-          (a, b) =>
-            new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
-        );
+        .sort((a, b) => {
+          const diff =
+            new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime();
+          if (Math.abs(diff) > 2000) return diff;
+          const dateDiff = b.tanggalSurat.localeCompare(a.tanggalSurat);
+          if (dateDiff !== 0) return dateDiff;
+          return a.id.localeCompare(b.id);
+        });
       onUpdate(items);
     },
     (error) => {
@@ -324,20 +330,88 @@ export async function fetchLetterFileFromFirestore(
   }
 }
 
+async function batchSeedMissingLettersToFirestore(
+  items: LetterRecord[],
+  existingIds: Set<string>,
+  uid: string,
+): Promise<void> {
+  const missing = items.filter((item) => !existingIds.has(item.id));
+  if (missing.length === 0) return;
+
+  const BATCH_LIMIT = 200;
+  for (let i = 0; i < missing.length; i += BATCH_LIMIT) {
+    const slice = missing.slice(i, i + BATCH_LIMIT);
+    const batch = writeBatch(db);
+    for (const letter of slice) {
+      batch.set(doc(db, 'letters', letter.id), {
+        id: letter.id,
+        sharedWorkspace: WORKSPACE_ID,
+        jenis: letter.jenis,
+        nomorSurat: letter.nomorSurat.slice(0, 120),
+        tanggalSurat: letter.tanggalSurat.slice(0, 20),
+        tanggalDiterima: letter.tanggalDiterima.slice(0, 20),
+        asalTujuan: letter.asalTujuan.slice(0, 160),
+        perihal: letter.perihal.slice(0, 300),
+        klasifikasi: letter.klasifikasi.slice(0, 120),
+        sifat: letter.sifat,
+        disposisi: (letter.disposisi || '').slice(0, 600),
+        tujuanDisposisi: (letter.tujuanDisposisi || '').slice(0, 120),
+        statusProses: letter.statusProses,
+        tahunMulai: Math.trunc(letter.tahunMulai),
+        masaRetensiTahun: Math.trunc(letter.masaRetensiTahun),
+        tahunMusnah: Math.trunc(letter.tahunMusnah),
+        nasibAkhir: letter.nasibAkhir,
+        statusArsip: letter.statusArsip,
+        catatanArsiparis: (letter.catatanArsiparis || '').slice(0, 600),
+        fileName: letter.fileName ? letter.fileName.slice(0, 180) : null,
+        mimeType: letter.mimeType ? letter.mimeType.slice(0, 120) : null,
+        fileSize:
+          typeof letter.fileSize === 'number'
+            ? Math.trunc(letter.fileSize)
+            : null,
+        hasFile: Boolean(letter.hasFile),
+        chunkCount: 0,
+        createdBy: letter.createdBy.slice(0, 64),
+        updatedBy: letter.updatedBy.slice(0, 64),
+        authorUid: uid,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    await batch.commit();
+  }
+}
+
 export async function seedCloudIfEmpty(
   serverLetters: LetterRecord[],
   authToken: string,
 ): Promise<void> {
-  if (!auth.currentUser) return;
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
   try {
     const q = query(
       collection(db, 'letters'),
       where('sharedWorkspace', '==', WORKSPACE_ID),
     );
     const existingSnap = await getDocs(q);
-    if (!existingSnap.empty) return;
+    const existingIds = new Set(existingSnap.docs.map((d) => d.id));
+    const hasExpandedDataset = existingSnap.docs.some((d) =>
+      d.id.startsWith('ltr-db-'),
+    );
+    if (!existingSnap.empty && (hasExpandedDataset || existingSnap.size >= 50)) {
+      return;
+    }
 
-    for (const item of serverLetters) {
+    const seedRecords = serverLetters.filter((item) =>
+      isDeterministicSeedLetterId(item.id),
+    );
+    const customRecords = serverLetters.filter(
+      (item) => !isDeterministicSeedLetterId(item.id) && !existingIds.has(item.id),
+    );
+
+    await batchSeedMissingLettersToFirestore(seedRecords, existingIds, uid);
+
+    for (const item of customRecords) {
       let buf: ArrayBuffer | null = null;
       if (item.hasFile) {
         try {
@@ -365,20 +439,25 @@ export async function seedCloudIfEmpty(
 }
 
 export async function seedStandaloneCloudIfEmpty(
-  seedItems: Array<{letter: LetterRecord; pdfBuffer: ArrayBuffer}>,
+  seedLetters: LetterRecord[],
 ): Promise<void> {
-  if (!auth.currentUser) return;
+  const uid = auth.currentUser?.uid;
+  if (!uid) return;
   try {
     const q = query(
       collection(db, 'letters'),
       where('sharedWorkspace', '==', WORKSPACE_ID),
     );
     const existingSnap = await getDocs(q);
-    if (!existingSnap.empty) return;
-
-    for (const item of seedItems) {
-      await saveNewLetterToFirestore(item.letter, item.pdfBuffer);
+    const existingIds = new Set(existingSnap.docs.map((d) => d.id));
+    const hasExpandedDataset = existingSnap.docs.some((d) =>
+      d.id.startsWith('ltr-db-'),
+    );
+    if (!existingSnap.empty && (hasExpandedDataset || existingSnap.size >= 50)) {
+      return;
     }
+
+    await batchSeedMissingLettersToFirestore(seedLetters, existingIds, uid);
   } catch {
     // Best-effort seed
   }

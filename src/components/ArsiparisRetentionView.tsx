@@ -1,7 +1,10 @@
-import React, {useMemo, useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {
+  ChevronLeft,
+  ChevronRight,
   Eye,
   FileWarning,
+  Search,
   SlidersHorizontal,
   Trash2,
   Upload,
@@ -47,6 +50,9 @@ export const ArsiparisRetentionView: React.FC<ArsiparisRetentionViewProps> = ({
   onUpdated,
 }) => {
   const [statusFilter, setStatusFilter] = useState<'Semua' | ArchiveStatus>('Semua');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const PAGE_SIZE = 15;
   const [editingItem, setEditingItem] = useState<LetterRecord | null>(null);
 
   const [tahunMulai, setTahunMulai] = useState<number>(2026);
@@ -82,9 +88,29 @@ export const ArsiparisRetentionView: React.FC<ArsiparisRetentionViewProps> = ({
   }, [letters, currentYear]);
 
   const filtered = useMemo(() => {
-    if (statusFilter === 'Semua') return letters;
-    return letters.filter((l) => l.statusArsip === statusFilter);
-  }, [letters, statusFilter]);
+    const q = searchQuery.trim().toLowerCase();
+    return letters.filter((l) => {
+      if (statusFilter !== 'Semua' && l.statusArsip !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        l.nomorSurat.toLowerCase().includes(q) ||
+        l.perihal.toLowerCase().includes(q) ||
+        l.asalTujuan.toLowerCase().includes(q) ||
+        l.klasifikasi.toLowerCase().includes(q)
+      );
+    });
+  }, [letters, statusFilter, searchQuery]);
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+  const safePage = Math.min(currentPage, totalPages);
+  const paged = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return filtered.slice(start, start + PAGE_SIZE);
+  }, [filtered, safePage]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [statusFilter, searchQuery]);
 
   const openRetentionEditor = (item: LetterRecord) => {
     setEditingItem(item);
@@ -257,45 +283,50 @@ export const ArsiparisRetentionView: React.FC<ArsiparisRetentionViewProps> = ({
     currentUser.role === 'arsiparis' || currentUser.role === 'sekretaris';
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-5">
-        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-2">
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-1.5">
           <p className="text-xs font-medium text-slate-500">Total Arsip Tercatat</p>
           <p className="text-2xl font-bold font-mono tabular-nums text-slate-900">
             {stats.total}
           </p>
+          <p className="text-[11px] text-slate-400">Seluruh surat tersimpan</p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-2">
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-1.5">
           <p className="text-xs font-medium text-slate-500">Aktif & Inaktif</p>
           <p className="text-2xl font-bold font-mono tabular-nums text-emerald-700">
             {stats.aktifInaktif}
           </p>
+          <p className="text-[11px] text-slate-400">Dalam masa simpan</p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-2">
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-1.5">
           <p className="text-xs font-medium text-slate-500">Siap Dimusnahkan</p>
           <p className="text-2xl font-bold font-mono tabular-nums text-amber-700">
             {stats.siapMusnah}
           </p>
+          <p className="text-[11px] text-slate-400">Jatuh tempo retensi</p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-2">
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-1.5">
           <p className="text-xs font-medium text-slate-500">Dalam Perbaikan</p>
           <p className="text-2xl font-bold font-mono tabular-nums text-blue-700">
             {stats.diperbaiki}
           </p>
+          <p className="text-[11px] text-slate-400">Restorasi & alih media</p>
         </div>
-        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-2 col-span-2 lg:col-span-1">
+        <div className="bg-white border border-slate-200 rounded-xl p-5 space-y-1.5 col-span-2 lg:col-span-1">
           <p className="text-xs font-medium text-slate-500">Telah Dimusnahkan</p>
           <p className="text-2xl font-bold font-mono tabular-nums text-red-700">
             {stats.dimusnahkan}
           </p>
+          <p className="text-[11px] text-slate-400">Sesuai berita acara</p>
         </div>
       </div>
 
       {/* Filter Bar + Table Section */}
-      <div className="space-y-5">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-200/70 rounded-lg">
+      <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 rounded-lg">
             {(
               [
                 'Semua',
@@ -310,7 +341,7 @@ export const ArsiparisRetentionView: React.FC<ArsiparisRetentionViewProps> = ({
                 key={tab}
                 type="button"
                 onClick={() => setStatusFilter(tab)}
-                className={`px-3.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
+                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
                   statusFilter === tab
                     ? 'bg-white text-slate-900 shadow-sm'
                     : 'text-slate-600 hover:text-slate-900'
@@ -321,36 +352,55 @@ export const ArsiparisRetentionView: React.FC<ArsiparisRetentionViewProps> = ({
             ))}
           </div>
 
-          <p className="text-xs text-slate-500">
-            Tahun berjalan:{' '}
-            <span className="font-mono font-semibold text-slate-800">
-              {currentYear}
-            </span>
-          </p>
+          <div className="relative w-full sm:w-72">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Cari arsip, nomor, klasifikasi..."
+              className="w-full pl-9 pr-3.5 py-2 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+            />
+          </div>
         </div>
 
         {/* Retention Table */}
         <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+          <div className="px-5 py-3 border-b border-slate-200 bg-slate-50/70 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span className="font-semibold text-slate-700">
+              Daftar Retensi & Penyusutan Arsip{' '}
+              <span className="font-mono tabular-nums font-normal text-slate-500">
+                ({filtered.length} arsip)
+              </span>
+            </span>
+            <span className="text-slate-500">
+              Tahun berjalan:{' '}
+              <span className="font-mono tabular-nums font-semibold text-slate-800">
+                {currentYear}
+              </span>
+            </span>
+          </div>
+
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                  <th className="py-3.5 px-5 whitespace-nowrap">Nomor & Perihal Surat</th>
-                  <th className="py-3.5 px-5 whitespace-nowrap">Rentang Retensi</th>
-                  <th className="py-3.5 px-5 whitespace-nowrap">Nasib Akhir</th>
-                  <th className="py-3.5 px-5 whitespace-nowrap">Status Arsip</th>
-                  <th className="py-3.5 px-5 text-right whitespace-nowrap">Aksi Arsiparis</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Nomor & Perihal Surat</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Rentang Retensi</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Nasib Akhir</th>
+                  <th className="py-3 px-4 whitespace-nowrap">Status Arsip</th>
+                  <th className="py-3 px-4 text-right whitespace-nowrap">Aksi Arsiparis</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200 text-xs">
-                {filtered.length === 0 ? (
+                {paged.length === 0 ? (
                   <tr>
                     <td colSpan={5} className="py-14 px-5 text-center text-slate-500">
-                      Tidak ada arsip pada kategori status ini.
+                      Tidak ada arsip yang sesuai dengan filter atau pencarian.
                     </td>
                   </tr>
                 ) : (
-                  filtered.map((item) => {
+                  paged.map((item) => {
                     const dueForDestruction =
                       item.statusArsip !== 'Dimusnahkan' &&
                       item.nasibAkhir === 'Musnah' &&
@@ -361,8 +411,8 @@ export const ArsiparisRetentionView: React.FC<ArsiparisRetentionViewProps> = ({
                         key={item.id}
                         className="hover:bg-slate-50/80 transition-colors"
                       >
-                        <td className="py-4 px-5 align-top max-w-md space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-2 text-slate-500">
+                        <td className="py-3.5 px-4 align-top max-w-md space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5 text-slate-500">
                             <span className="font-mono font-medium text-slate-800">
                               {item.nomorSurat}
                             </span>
@@ -382,20 +432,20 @@ export const ArsiparisRetentionView: React.FC<ArsiparisRetentionViewProps> = ({
                           </p>
                         </td>
 
-                        <td className="py-4 px-5 align-top whitespace-nowrap space-y-1">
+                        <td className="py-3.5 px-4 align-top whitespace-nowrap space-y-0.5">
                           <div className="font-mono tabular-nums text-sm font-semibold text-slate-900">
                             {item.tahunMulai} → {item.tahunMusnah}
                           </div>
                           <div className="text-slate-500 font-mono tabular-nums">
-                            Masa simpan {item.masaRetensiTahun} tahun
+                            {item.masaRetensiTahun} tahun simpan
                           </div>
                         </td>
 
-                        <td className="py-4 px-5 align-top whitespace-nowrap text-slate-700 font-medium">
+                        <td className="py-3.5 px-4 align-top whitespace-nowrap text-slate-700 font-medium">
                           {item.nasibAkhir}
                         </td>
 
-                        <td className="py-4 px-5 align-top whitespace-nowrap space-y-1">
+                        <td className="py-3.5 px-4 align-top whitespace-nowrap space-y-1">
                           <div className={ARCHIVE_STATUS_STYLES[item.statusArsip]}>
                             {item.statusArsip}
                           </div>
@@ -408,12 +458,12 @@ export const ArsiparisRetentionView: React.FC<ArsiparisRetentionViewProps> = ({
                             )}
                         </td>
 
-                        <td className="py-4 px-5 align-top whitespace-nowrap text-right">
+                        <td className="py-3.5 px-4 align-top whitespace-nowrap text-right">
                           <div className="inline-flex items-center gap-2">
                             <button
                               type="button"
                               onClick={() => onPreview(item)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 whitespace-nowrap"
                             >
                               <Eye className="w-3.5 h-3.5" />
                               <span>Lihat</span>
@@ -424,7 +474,7 @@ export const ArsiparisRetentionView: React.FC<ArsiparisRetentionViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => openRetentionEditor(item)}
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100"
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-blue-700 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 whitespace-nowrap"
                                 >
                                   <SlidersHorizontal className="w-3.5 h-3.5" />
                                   <span>Edit Tahun / Perbaiki</span>
@@ -434,7 +484,7 @@ export const ArsiparisRetentionView: React.FC<ArsiparisRetentionViewProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => handleQuickMarkDestroyed(item)}
-                                    className="px-3 py-1.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-md hover:bg-amber-100"
+                                    className="px-3 py-1.5 text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-md hover:bg-amber-100 whitespace-nowrap"
                                   >
                                     Musnahkan
                                   </button>
@@ -443,7 +493,7 @@ export const ArsiparisRetentionView: React.FC<ArsiparisRetentionViewProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => onDeleteRequest(item)}
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-md hover:bg-red-100"
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-md hover:bg-red-100 whitespace-nowrap"
                                   aria-label={`Hapus ${item.nomorSurat}`}
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
@@ -460,6 +510,41 @@ export const ArsiparisRetentionView: React.FC<ArsiparisRetentionViewProps> = ({
               </tbody>
             </table>
           </div>
+
+          {filtered.length > 0 && (
+            <div className="px-5 py-3 border-t border-slate-200 bg-slate-50/60 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+              <span className="font-mono tabular-nums">
+                Menampilkan {(safePage - 1) * PAGE_SIZE + 1}–
+                {Math.min(safePage * PAGE_SIZE, filtered.length)} dari{' '}
+                {filtered.length} arsip
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={safePage <= 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-md hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" />
+                  <span>Sebelumnya</span>
+                </button>
+                <span className="font-mono tabular-nums px-2 text-slate-700">
+                  Hal {safePage} / {totalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={safePage >= totalPages}
+                  onClick={() =>
+                    setCurrentPage((p) => Math.min(totalPages, p + 1))
+                  }
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-md hover:bg-slate-50 disabled:opacity-40 whitespace-nowrap"
+                >
+                  <span>Berikutnya</span>
+                  <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

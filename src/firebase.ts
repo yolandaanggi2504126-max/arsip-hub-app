@@ -10,8 +10,12 @@ import {
 import {doc, getDocFromServer, getFirestore} from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
 
+const FIRESTORE_DATABASE_ID =
+  (firebaseConfig as {firestoreDatabaseId?: string}).firestoreDatabaseId ||
+  'ai-studio-arsiphubsistemar-e2c0f701-b91f-4148-9782-3a6e50aa8f7e';
+
 export const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+export const db = getFirestore(app, FIRESTORE_DATABASE_ID);
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({prompt: 'select_account'});
@@ -101,13 +105,19 @@ export async function signInWithGooglePopup(): Promise<GoogleLoginResult> {
   try {
     const cred = await signInWithPopup(auth, googleProvider);
     await testConnection();
-    return {ok: true, user: cred.user};
+    return {
+      ok: true,
+      user: cred.user,
+    };
   } catch (err: unknown) {
     const code =
       typeof err === 'object' && err !== null && 'code' in err
         ? String((err as {code?: string}).code)
         : '';
-    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+    if (
+      code === 'auth/popup-closed-by-user' ||
+      code === 'auth/cancelled-popup-request'
+    ) {
       return {
         ok: false,
         error: 'Jendela login Google ditutup sebelum selesai.',
@@ -116,7 +126,8 @@ export async function signInWithGooglePopup(): Promise<GoogleLoginResult> {
     if (code === 'auth/popup-blocked') {
       return {
         ok: false,
-        error: 'Browser memblokir jendela login Google. Izinkan pop-up untuk situs ini lalu coba lagi.',
+        error:
+          'Browser memblokir jendela login Google. Izinkan pop-up untuk situs ini lalu coba lagi.',
       };
     }
     if (code === 'auth/unauthorized-domain') {

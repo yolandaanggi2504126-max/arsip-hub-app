@@ -383,6 +383,24 @@ export async function fetchApiJsonSafe(
   }
 }
 
+const LOCAL_250_SEED_FLAG_KEY = 'arsiphub_local_250_seeded_v1';
+
+export function hasLocal250DatasetFlag(): boolean {
+  try {
+    return localStorage.getItem(LOCAL_250_SEED_FLAG_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markLocal250DatasetFlag(): void {
+  try {
+    localStorage.setItem(LOCAL_250_SEED_FLAG_KEY, '1');
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export function loadLocalFallbackLetters<T>(): T[] {
   try {
     const raw = localStorage.getItem(LOCAL_LETTERS_STORAGE_KEY);

@@ -221,7 +221,7 @@ export const BuatSuratView: React.FC<BuatSuratViewProps> = ({
 
   return (
     <div className="max-w-4xl bg-white border border-slate-200 rounded-xl overflow-hidden">
-      <div className="px-6 py-5 border-b border-slate-200 flex items-start gap-3.5">
+      <div className="px-6 py-5 border-b border-slate-200 bg-slate-50/60 flex items-start gap-3.5">
         <div className="w-9 h-9 rounded-lg bg-blue-50 border border-blue-200 flex items-center justify-center text-blue-700 shrink-0 mt-0.5">
           <FilePlus2 className="w-4 h-4" />
         </div>
@@ -230,174 +230,221 @@ export const BuatSuratView: React.FC<BuatSuratViewProps> = ({
             Buat & Registrasi Surat Baru
           </h2>
           <p className="text-xs text-slate-500 leading-relaxed">
-            Gunakan formulir ini untuk menulis surat baru (otomatis menjadi berkas PDF) atau mengunggah pindaian surat masuk dan surat keluar.
+            Lengkapi identitas surat, tulis naskah (otomatis dibuatkan PDF) atau unggah berkas lampiran, lalu tetapkan jadwal retensi arsip.
           </p>
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-6">
-        {/* Jenis Surat */}
-        <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-lg max-w-sm">
-          <button
-            type="button"
-            onClick={() => setJenis('keluar')}
-            className={`py-2 text-xs font-semibold rounded-md transition-colors ${
-              jenis === 'keluar'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Buat Surat Keluar
-          </button>
-          <button
-            type="button"
-            onClick={() => setJenis('masuk')}
-            className={`py-2 text-xs font-semibold rounded-md transition-colors ${
-              jenis === 'masuk'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
-          >
-            Catat Surat Masuk
-          </button>
-        </div>
+      <form onSubmit={handleSubmit} className="p-6 sm:p-8 space-y-8">
+        {/* Section 01: Identitas & Klasifikasi */}
+        <section className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h3 className="text-sm font-semibold text-slate-900">
+              01. Identitas & Klasifikasi Surat
+            </h3>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-lg">
+              <button
+                type="button"
+                onClick={() => setJenis('keluar')}
+                className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                  jenis === 'keluar'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Buat Surat Keluar
+              </button>
+              <button
+                type="button"
+                onClick={() => setJenis('masuk')}
+                className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                  jenis === 'masuk'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Catat Surat Masuk
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-700">
+                Nomor Surat
+              </label>
+              <input
+                type="text"
+                required
+                value={nomorSurat}
+                onChange={(e) => setNomorSurat(e.target.value)}
+                placeholder="Contoh: 024/SK-TU/XII/2026"
+                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-700">
+                Sifat Surat
+              </label>
+              <select
+                value={sifat}
+                onChange={(e) => setSifat(e.target.value as LetterSensitivity)}
+                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              >
+                <option value="Biasa">Biasa</option>
+                <option value="Penting">Penting</option>
+                <option value="Segera">Segera</option>
+                <option value="Rahasia">Rahasia</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-700">
+                {jenis === 'masuk' ? 'Pengirim / Instansi Asal' : 'Instansi / Penerima Tujuan'}
+              </label>
+              <input
+                type="text"
+                required
+                value={asalTujuan}
+                onChange={(e) => setAsalTujuan(e.target.value)}
+                placeholder="Contoh: Dinas Pendidikan Kota"
+                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-700">
+                Kode Klasifikasi Arsip
+              </label>
+              <select
+                value={klasifikasi}
+                onChange={(e) => setKlasifikasi(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              >
+                {KLASIFIKASI_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
           <div className="space-y-1.5">
             <label className="block text-xs font-semibold text-slate-700">
-              Nomor Surat
+              Perihal Surat
             </label>
             <input
               type="text"
               required
-              value={nomorSurat}
-              onChange={(e) => setNomorSurat(e.target.value)}
-              placeholder="Contoh: 024/SK-TU/XII/2026"
+              value={perihal}
+              onChange={(e) => setPerihal(e.target.value)}
+              placeholder="Contoh: Undangan Rapat Evaluasi Kearsipan Semester II"
               className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
             />
           </div>
 
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-slate-700">
-              Sifat Surat
-            </label>
-            <select
-              value={sifat}
-              onChange={(e) => setSifat(e.target.value as LetterSensitivity)}
-              className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-            >
-              <option value="Biasa">Biasa</option>
-              <option value="Penting">Penting</option>
-              <option value="Segera">Segera</option>
-              <option value="Rahasia">Rahasia</option>
-            </select>
-          </div>
-        </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-700">
+                Tanggal Surat
+              </label>
+              <input
+                type="date"
+                required
+                value={tanggalSurat}
+                onChange={(e) => {
+                  setTanggalSurat(e.target.value);
+                  const yr = Number(e.target.value.slice(0, 4));
+                  if (yr >= 1970 && yr <= 2150) {
+                    const diff = Math.max(1, tahunMusnah - tahunMulai);
+                    setTahunMulai(yr);
+                    setTahunMusnah(yr + diff);
+                  }
+                }}
+                className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              />
+            </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-slate-700">
+                {jenis === 'masuk' ? 'Tanggal Diterima / Simpan' : 'Tanggal Dikirim / Simpan'}
+              </label>
+              <input
+                type="date"
+                required
+                value={tanggalDiterima}
+                onChange={(e) => setTanggalDiterima(e.target.value)}
+                className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              />
+            </div>
+          </div>
+        </section>
+
+        {/* Section 02: Naskah & Berkas Lampiran */}
+        <section className="pt-6 border-t border-slate-200 space-y-5">
+          <h3 className="text-sm font-semibold text-slate-900">
+            02. Naskah & Berkas Lampiran
+          </h3>
+
           <div className="space-y-1.5">
             <label className="block text-xs font-semibold text-slate-700">
-              {jenis === 'masuk' ? 'Pengirim / Instansi Asal' : 'Instansi / Penerima Tujuan'}
+              Isi / Naskah Surat (Opsional — jika diisi tanpa lampiran, sistem membuat PDF otomatis)
             </label>
-            <input
-              type="text"
-              required
-              value={asalTujuan}
-              onChange={(e) => setAsalTujuan(e.target.value)}
-              placeholder="Contoh: Dinas Pendidikan Kota"
-              className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+            <textarea
+              rows={5}
+              value={isiSurat}
+              onChange={(e) => setIsiSurat(e.target.value)}
+              placeholder="Tuliskan isi pokok surat di sini..."
+              className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
             />
           </div>
 
-          <div className="space-y-1.5">
+          <div className="space-y-2">
             <label className="block text-xs font-semibold text-slate-700">
-              Kode Klasifikasi Arsip
+              Unggah Berkas Lampiran (Opsional jika sudah menulis isi surat)
             </label>
-            <select
-              value={klasifikasi}
-              onChange={(e) => setKlasifikasi(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-            >
-              {KLASIFIKASI_OPTIONS.map((opt) => (
-                <option key={opt} value={opt}>
-                  {opt}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-slate-700">
-            Perihal Surat
-          </label>
-          <input
-            type="text"
-            required
-            value={perihal}
-            onChange={(e) => setPerihal(e.target.value)}
-            placeholder="Contoh: Undangan Rapat Evaluasi Kearsipan Semester II"
-            className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-          />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-slate-700">
-              Tanggal Surat
+            <label className="flex items-center justify-between gap-4 p-4 border border-dashed border-slate-300 rounded-lg bg-slate-50 hover:bg-slate-100/70 cursor-pointer transition-colors">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <Upload className="w-5 h-5 text-blue-600 shrink-0" />
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-xs font-semibold text-slate-800 truncate">
+                    {selectedFile
+                      ? selectedFile.name
+                      : 'Klik untuk memilih berkas PDF, JPG, PNG, atau DOCX'}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    {selectedFile
+                      ? `${(selectedFile.size / 1024).toFixed(1)} KB · Siap diunggah`
+                      : 'Maksimal 20 MB · Dapat langsung dilihat setelah tersimpan'}
+                  </p>
+                </div>
+              </div>
+              <span className="px-3 py-1.5 text-xs font-semibold text-blue-700 bg-white border border-slate-300 rounded-md shrink-0 whitespace-nowrap">
+                Pilih File
+              </span>
+              <input
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.csv,.doc,.docx"
+                onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
+                className="sr-only"
+              />
             </label>
-            <input
-              type="date"
-              required
-              value={tanggalSurat}
-              onChange={(e) => {
-                setTanggalSurat(e.target.value);
-                const yr = Number(e.target.value.slice(0, 4));
-                if (yr >= 1970 && yr <= 2150) {
-                  const diff = Math.max(1, tahunMusnah - tahunMulai);
-                  setTahunMulai(yr);
-                  setTahunMusnah(yr + diff);
-                }
-              }}
-              className="w-full px-3.5 py-2.5 text-sm font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-            />
           </div>
+        </section>
 
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-slate-700">
-              {jenis === 'masuk' ? 'Tanggal Diterima' : 'Tanggal Dikirim'}
-            </label>
-            <input
-              type="date"
-              required
-              value={tanggalDiterima}
-              onChange={(e) => setTanggalDiterima(e.target.value)}
-              className="w-full px-3.5 py-2.5 text-sm font-mono border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-            />
-          </div>
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-slate-700">
-            Isi / Naskah Surat (Opsional — jika diisi tanpa lampiran, sistem membuat PDF otomatis)
-          </label>
-          <textarea
-            rows={5}
-            value={isiSurat}
-            onChange={(e) => setIsiSurat(e.target.value)}
-            placeholder="Tuliskan isi pokok surat di sini..."
-            className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-          />
-        </div>
-
-        {/* Jadwal Retensi */}
-        <div className="pt-4 border-t border-slate-200 space-y-3">
-          <p className="text-xs font-semibold text-slate-800">
-            Jadwal Retensi Arsip (Tahun Simpan hingga Tahun Pemusnahan)
-          </p>
+        {/* Section 03: Jadwal Retensi */}
+        <section className="pt-6 border-t border-slate-200 space-y-4">
+          <h3 className="text-sm font-semibold text-slate-900">
+            03. Jadwal Retensi Arsip
+          </h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="space-y-1.5">
-              <label className="block text-xs text-slate-600">Dari Tahun</label>
+              <label className="block text-xs font-medium text-slate-600">Dari Tahun</label>
               <input
                 type="number"
                 min={1970}
@@ -411,7 +458,7 @@ export const BuatSuratView: React.FC<BuatSuratViewProps> = ({
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs text-slate-600">
+              <label className="block text-xs font-medium text-slate-600">
                 Sampai Tahun Dimusnahkan
               </label>
               <input
@@ -427,7 +474,7 @@ export const BuatSuratView: React.FC<BuatSuratViewProps> = ({
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-xs text-slate-600">
+              <label className="block text-xs font-medium text-slate-600">
                 Nasib Akhir ({masaRetensi} thn)
               </label>
               <select
@@ -443,40 +490,7 @@ export const BuatSuratView: React.FC<BuatSuratViewProps> = ({
               </select>
             </div>
           </div>
-        </div>
-
-        {/* File Upload */}
-        <div className="pt-4 border-t border-slate-200 space-y-2">
-          <label className="block text-xs font-semibold text-slate-700">
-            Unggah Berkas Lampiran (Opsional jika sudah menulis isi surat)
-          </label>
-          <label className="flex items-center justify-between gap-4 p-4 border border-dashed border-slate-300 rounded-lg bg-slate-50 hover:bg-slate-100/70 cursor-pointer transition-colors">
-            <div className="flex items-center gap-3.5 min-w-0">
-              <Upload className="w-5 h-5 text-blue-600 shrink-0" />
-              <div className="min-w-0 space-y-0.5">
-                <p className="text-xs font-semibold text-slate-800 truncate">
-                  {selectedFile
-                    ? selectedFile.name
-                    : 'Klik untuk memilih berkas PDF, JPG, PNG, atau DOCX'}
-                </p>
-                <p className="text-[11px] text-slate-500">
-                  {selectedFile
-                    ? `${(selectedFile.size / 1024).toFixed(1)} KB · Siap diunggah`
-                    : 'Maksimal 20 MB · Dapat langsung dilihat setelah tersimpan'}
-                </p>
-              </div>
-            </div>
-            <span className="px-3 py-1.5 text-xs font-semibold text-blue-700 bg-white border border-slate-300 rounded-md shrink-0">
-              Pilih File
-            </span>
-            <input
-              type="file"
-              accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.csv,.doc,.docx"
-              onChange={(e) => setSelectedFile(e.target.files?.[0] || null)}
-              className="sr-only"
-            />
-          </label>
-        </div>
+        </section>
 
         {errorMsg && (
           <div
@@ -487,7 +501,7 @@ export const BuatSuratView: React.FC<BuatSuratViewProps> = ({
           </div>
         )}
 
-        <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
+        <div className="flex items-center justify-end gap-3 pt-5 border-t border-slate-200">
           <button
             type="submit"
             disabled={submitting}

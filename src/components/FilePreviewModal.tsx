@@ -1,7 +1,9 @@
 import React, {useEffect, useState} from 'react';
 import {Download, FileText, Trash2, X} from 'lucide-react';
+import {isDeterministicSeedLetterId} from '../data/seedLetters';
 import {auth} from '../firebase';
 import {fetchLetterFileFromFirestore} from '../services/firestoreSync';
+import {generatePdfBufferForLetter} from '../services/localPdf';
 import {
   getSessionAttachment,
   isStandaloneToken,
@@ -81,9 +83,16 @@ export const FilePreviewModal: React.FC<FilePreviewModalProps> = ({
         return cached;
       }
 
+      if (isDeterministicSeedLetterId(letter.id)) {
+        return {
+          buf: generatePdfBufferForLetter(letter),
+          contentType: 'application/pdf',
+        };
+      }
+
       if (isStandaloneToken(token)) {
         throw new Error(
-          'Lampiran tersimpan di cloud Firestore. Aktifkan Anonymous Auth atau unggah ulang berkas pada sesi ini.',
+          'Lampiran tersimpan di cloud Firestore atau unggah ulang berkas pada sesi ini.',
         );
       }
 
